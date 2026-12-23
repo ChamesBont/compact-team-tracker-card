@@ -53,6 +53,8 @@ Multiple options for customization.
 Disable option: As soon as the toggle is turned off, the display immediately reverts to the actual score without the blur effect.
 * **Show day of week or relative time**: Displays either the day of the week of the match or the days remaining until the event.
 * **Multi-Language:** Built-in support for **English**, **German**, **French** and **Azerbaijani** (auto-detected from Home Assistant settings).
+* **Configurable upcoming events window**: with a default of 90 days.
+- **Slider navigation option**: swipe gestures or arrow buttons.
 
 ---
 
@@ -115,5 +117,5 @@ Disable option: As soon as the toggle is turned off, the display immediately rev
 
 ## 🤝 Acknowledgments
 
-* This project was developed with the significant assistance of **Gemini**, Google's AI collaborator, which helped in coding, refining, and documenting this card.
+* This project was developed with the significant assistance of **Gemini** and **ChatGPT Codex**, which helped in coding, refining, and documenting this card.
 * Special thanks to the Home Assistant community for the inspiration to create a more compact sport tracking solution.

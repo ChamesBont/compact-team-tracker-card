@@ -1,4 +1,4 @@
-console.log("!!! TEAM TRACKER v2.1.9-beta2 !!!");
+console.log("!!! TEAM TRACKER v2.1.9-beta3 !!!");
 
 const LitElement = Object.getPrototypeOf(customElements.get("ha-panel-lovelace"));
 const html = LitElement.prototype.html;
@@ -46,6 +46,7 @@ const LANG = {
     slider_swipe: "Wischgeste",
     slider_arrows: "Pfeiltasten",
     future_days: "Zukunftsanzeige (Tage)",
+    no_events_in_window: "Für die nächsten {days} Tage sind keine Veranstaltungen geplant.",
     remember_slide: "Aktiven Slide merken",
     show_league: "Kopfzeile anzeigen",
     show_event_name: "Eventname anzeigen",
@@ -108,6 +109,7 @@ const LANG = {
     slider_swipe: "Swipe gesture",
     slider_arrows: "Arrow buttons",
     future_days: "Upcoming events window (days)",
+    no_events_in_window: "No events are scheduled in the next {days} days.",
     remember_slide: "Remember active slide",
     show_league: "Show card header",
     show_event_name: "Show event name",
@@ -170,6 +172,7 @@ const LANG = {
     slider_swipe: "Geste de balayage",
     slider_arrows: "Boutons fléchés",
     future_days: "Période des événements à venir (jours)",
+    no_events_in_window: "Aucun événement n'est prévu dans les {days} prochains jours.",
     remember_slide: "Mémoriser la diapositive active",
     show_league: "Afficher l'en-tête de la carte",
     show_event_name: "Afficher le nom de l'événement",
@@ -232,6 +235,7 @@ const LANG = {
     slider_swipe: "Sürüşdürmə jesti",
     slider_arrows: "Ox düymələri",
     future_days: "Qarşıdakı oyunlar üçün müddət (gün)",
+    no_events_in_window: "Növbəti {days} gün ərzində tədbir planlaşdırılmayıb.",
     remember_slide: "Aktiv slaydı xatırla",
     show_league: "Kartın başlığını göstər",
     show_event_name: "Oyunun adını göstər",
@@ -1085,11 +1089,11 @@ class CompactTeamTracker extends LitElement {
   }
 
   _handleTouchStart(e) {
-    this._touchStartX = e.changedTouches[0].screenX;
+    this._touchStartX = e.clientX ?? e.changedTouches?.[0]?.screenX ?? 0;
   }
 
   _handleTouchEnd(e, max, displayList) {
-    this._touchEndX = e.changedTouches[0].screenX;
+    this._touchEndX = e.clientX ?? e.changedTouches?.[0]?.screenX ?? this._touchStartX;
     const diff = this._touchStartX - this._touchEndX;
     if (Math.abs(diff) > 40) {
       if (diff > 0) {
@@ -1374,6 +1378,18 @@ class CompactTeamTracker extends LitElement {
       displayList = [filteredList[0]];
     }
 
+    if (displayList.length === 0) {
+      const days = Math.max(1, Number(this.config.future_days ?? 90) || 90);
+      const emptyMessage = t.no_events_in_window.replace('{days}', days);
+      return html`
+      <ha-card class="empty-events-card">
+      <div class="empty-events-icon"><ha-icon icon="mdi:calendar-search"></ha-icon></div>
+      <div class="empty-events-title">${t.no_upcoming_games}</div>
+      <div class="empty-events-message">${emptyMessage}</div>
+      </ha-card>
+      `;
+    }
+
     if (this.config.slider && displayList.length > 1) {
       if (this.config.remember_slide) {
         const savedMatchKey = this._getSavedActiveSlideKey();
@@ -1395,8 +1411,8 @@ class CompactTeamTracker extends LitElement {
       <ha-card
       class="slider-card"
       @click="${this._togglePause}"
-      @touchstart="${(e) => this.config.slider_control !== 'arrows' && this._handleTouchStart(e)}"
-      @touchend="${(e) => this.config.slider_control !== 'arrows' && this._handleTouchEnd(e, displayList.length, displayList)}">
+      @pointerdown="${(e) => this.config.slider_control !== 'arrows' && e.pointerType === 'touch' && this._handleTouchStart(e)}"
+      @pointerup="${(e) => this.config.slider_control !== 'arrows' && e.pointerType === 'touch' && this._handleTouchEnd(e, displayList.length, displayList)}">
 
       <div class="slider-track ${this._isPaused ? 'paused' : ''}" style="transform: translateX(-${this._currentSlide * 100}%);">
       ${displayList.map(stateObj => {
@@ -1415,6 +1431,7 @@ class CompactTeamTracker extends LitElement {
       <div class="slider-nav" @click="${(e) => e.stopPropagation()}">
       ${this.config.slider_control === 'arrows' ? html`
       <button class="nav-arrow left" @click="${() => this._prevSlide(displayList.length, displayList)}">&#10094;</button>
+      ` : html``}
       <div class="slider-dots">
       ${displayList.map((_, idx) => html`
         <span
@@ -1423,6 +1440,7 @@ class CompactTeamTracker extends LitElement {
         </span>
         `)}
         </div>
+        ${this.config.slider_control === 'arrows' ? html`
         <button class="nav-arrow right" @click="${() => this._nextSlide(displayList.length, displayList)}">&#10095;</button>
         ` : html``}
         </div>
@@ -1984,7 +2002,12 @@ class CompactTeamTracker extends LitElement {
     @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
 
     /* SLIDER STYLES */
-    .slider-card { overflow: hidden; width: 100%; box-sizing: border-box; padding-bottom: 6px; }
+    .slider-card { overflow: hidden; width: 100%; box-sizing: border-box; padding-bottom: 6px; touch-action: pan-y; }
+    .empty-events-card { min-height: 150px; padding: 24px 18px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: linear-gradient(145deg, var(--ha-card-background, var(--card-background-color)), rgba(var(--rgb-primary-color, 3, 169, 244), 0.06)); }
+    .empty-events-icon { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 12px; color: var(--primary-color); background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.12); }
+    .empty-events-icon ha-icon { --mdc-icon-size: 26px; }
+    .empty-events-title { font-weight: 600; color: var(--primary-text-color); margin-bottom: 5px; }
+    .empty-events-message { font-size: 0.9em; color: var(--secondary-text-color); }
     .slider-track { display: flex; transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1); width: 100%; }
     .slider-slide { min-width: 100%; max-width: 100%; width: 100%; flex-shrink: 0; box-sizing: border-box; overflow: hidden; transition: background-color 0.3s ease; }
     .slider-nav { display: flex; align-items: center; justify-content: space-between; padding: 4px 12px 0; border-top: 1px solid rgba(128, 128, 128, 0.1); }

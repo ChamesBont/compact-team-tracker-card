@@ -1,4 +1,4 @@
-console.log("!!! TEAM TRACKER v2.1.9-beta1 !!!");
+console.log("!!! TEAM TRACKER v2.1.9-beta2 !!!");
 
 const LitElement = Object.getPrototypeOf(customElements.get("ha-panel-lovelace"));
 const html = LitElement.prototype.html;
@@ -42,6 +42,10 @@ const LANG = {
     layout_section: "Erscheinungsbild",
     ultra_layout: "Ultra-Compact-Layout",
     slider_layout: "Als Slider anzeigen",
+    slider_control: "Slider wechseln per",
+    slider_swipe: "Wischgeste",
+    slider_arrows: "Pfeiltasten",
+    future_days: "Zukunftsanzeige (Tage)",
     remember_slide: "Aktiven Slide merken",
     show_league: "Kopfzeile anzeigen",
     show_event_name: "Eventname anzeigen",
@@ -100,6 +104,10 @@ const LANG = {
     layout_section: "Appearance",
     ultra_layout: "Ultra-compact layout",
     slider_layout: "Display as slider",
+    slider_control: "Change slides with",
+    slider_swipe: "Swipe gesture",
+    slider_arrows: "Arrow buttons",
+    future_days: "Upcoming events window (days)",
     remember_slide: "Remember active slide",
     show_league: "Show card header",
     show_event_name: "Show event name",
@@ -158,6 +166,10 @@ const LANG = {
     layout_section: "Apparence",
     ultra_layout: "Disposition ultra-compacte",
     slider_layout: "Afficher en diaporama",
+    slider_control: "Changer les diapositives avec",
+    slider_swipe: "Geste de balayage",
+    slider_arrows: "Boutons fléchés",
+    future_days: "Période des événements à venir (jours)",
     remember_slide: "Mémoriser la diapositive active",
     show_league: "Afficher l'en-tête de la carte",
     show_event_name: "Afficher le nom de l'événement",
@@ -216,6 +228,10 @@ const LANG = {
     layout_section: "Görünüş",
     ultra_layout: "Çox yığcam düzülüş",
     slider_layout: "Slayd kimi göstər",
+    slider_control: "Slaydları dəyişmə üsulu",
+    slider_swipe: "Sürüşdürmə jesti",
+    slider_arrows: "Ox düymələri",
+    future_days: "Qarşıdakı oyunlar üçün müddət (gün)",
     remember_slide: "Aktiv slaydı xatırla",
     show_league: "Kartın başlığını göstər",
     show_event_name: "Oyunun adını göstər",
@@ -448,6 +464,13 @@ class CompactTeamTrackerEditor extends LitElement {
         </ha-switch>
         <span>${t.slider_layout}</span>
         </div>
+        <div class="select-row ${!isSlider ? 'disabled' : ''}">
+        <label class="select-label">${t.slider_control}</label>
+        <select class="custom-select" .disabled="${!isSlider}" .value="${this._config.slider_control || 'swipe'}" @change="${(e) => this._selectOption('slider_control', e.target.value)}">
+        <option value="swipe">${t.slider_swipe}</option>
+        <option value="arrows">${t.slider_arrows}</option>
+        </select>
+        </div>
         <div class="switch-row ${!isSlider ? 'disabled' : ''}">
         <ha-switch
         .checked="${this._config.remember_slide === true}"
@@ -575,6 +598,11 @@ class CompactTeamTrackerEditor extends LitElement {
         <span>${t.hide_offseason}</span>
         </div>
         <p class="help-text">${t.hide_offseason_help}</p>
+
+        <div class="select-row">
+        <label class="select-label">${t.future_days}</label>
+        <input class="custom-select" type="number" min="1" max="365" .value="${this._config.future_days ?? 90}" @change="${(e) => this._selectOption('future_days', Math.max(1, Math.min(365, Number(e.target.value) || 90)))}">
+        </div>
 
         <div class="switch-row ${isUltra ? 'disabled' : ''}">
         <ha-switch
@@ -895,7 +923,7 @@ class CompactTeamTracker extends LitElement {
   }
 
   static getConfigElement() { return document.createElement("compact-team-tracker-editor"); }
-  static getStubConfig() { return { entities: [], layout: "standard", show_league: true, show_event_name: true, show_day_of_week: false, remember_slide: false, only_today: false, hide_offseason: false, slider: false, team_colors: {}, blurred_entities: {}, home_team_position: "left", score_delimiter: ":", time_format: "24h", date_format: "DD.MM.YYYY", logo_shadow: false, show_location: true, show_tv_network: true, enable_score_alerts: false }; }
+  static getStubConfig() { return { entities: [], layout: "standard", show_league: true, show_event_name: true, show_day_of_week: false, remember_slide: false, only_today: false, hide_offseason: false, slider: false, slider_control: "swipe", future_days: 90, team_colors: {}, blurred_entities: {}, home_team_position: "left", score_delimiter: ":", time_format: "24h", date_format: "DD.MM.YYYY", logo_shadow: false, show_location: true, show_tv_network: true, enable_score_alerts: false }; }
 
   get _lang() {
     const rawLang = this.hass?.locale?.language || this.hass?.language || 'en';
@@ -1327,6 +1355,13 @@ class CompactTeamTracker extends LitElement {
         return false;
       }
 
+      const eventTime = a.date ? new Date(a.date).getTime() : NaN;
+      const nowTime = Date.now();
+      const futureDays = Math.max(1, Number(this.config.future_days ?? 90) || 90);
+      if (Number.isFinite(eventTime) && eventTime > nowTime && s.state !== 'IN' && s.state !== 'POST') {
+        return eventTime <= nowTime + futureDays * 86400000;
+      }
+
       if (this.config.only_today === true && s.state === 'POST') {
         return a.date?.split('T')[0] === todayStr;
       }
@@ -1360,8 +1395,8 @@ class CompactTeamTracker extends LitElement {
       <ha-card
       class="slider-card"
       @click="${this._togglePause}"
-      @touchstart="${(e) => this._handleTouchStart(e)}"
-      @touchend="${(e) => this._handleTouchEnd(e, displayList.length, displayList)}">
+      @touchstart="${(e) => this.config.slider_control !== 'arrows' && this._handleTouchStart(e)}"
+      @touchend="${(e) => this.config.slider_control !== 'arrows' && this._handleTouchEnd(e, displayList.length, displayList)}">
 
       <div class="slider-track ${this._isPaused ? 'paused' : ''}" style="transform: translateX(-${this._currentSlide * 100}%);">
       ${displayList.map(stateObj => {
@@ -1378,6 +1413,7 @@ class CompactTeamTracker extends LitElement {
       </div>
 
       <div class="slider-nav" @click="${(e) => e.stopPropagation()}">
+      ${this.config.slider_control === 'arrows' ? html`
       <button class="nav-arrow left" @click="${() => this._prevSlide(displayList.length, displayList)}">&#10094;</button>
       <div class="slider-dots">
       ${displayList.map((_, idx) => html`
@@ -1388,6 +1424,7 @@ class CompactTeamTracker extends LitElement {
         `)}
         </div>
         <button class="nav-arrow right" @click="${() => this._nextSlide(displayList.length, displayList)}">&#10095;</button>
+        ` : html``}
         </div>
         </ha-card>
         `;

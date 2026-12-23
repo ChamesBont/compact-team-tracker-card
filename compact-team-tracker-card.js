@@ -1,4 +1,4 @@
-console.log("!!! TEAM TRACKER v2.1.9-beta3 !!!");
+console.log("!!! TEAM TRACKER v2.1.9-beta4 !!!");
 
 const LitElement = Object.getPrototypeOf(customElements.get("ha-panel-lovelace"));
 const html = LitElement.prototype.html;
@@ -1428,7 +1428,7 @@ class CompactTeamTracker extends LitElement {
       })}
       </div>
 
-      <div class="slider-nav" @click="${(e) => e.stopPropagation()}">
+      <div class="slider-nav ${this.config.slider_control === 'arrows' ? 'arrows-nav' : 'swipe-nav'}" @click="${(e) => e.stopPropagation()}">
       ${this.config.slider_control === 'arrows' ? html`
       <button class="nav-arrow left" @click="${() => this._prevSlide(displayList.length, displayList)}">&#10094;</button>
       ` : html``}
@@ -2011,6 +2011,7 @@ class CompactTeamTracker extends LitElement {
     .slider-track { display: flex; transition: transform 0.3s cubic-bezier(0.25, 1, 0.5, 1); width: 100%; }
     .slider-slide { min-width: 100%; max-width: 100%; width: 100%; flex-shrink: 0; box-sizing: border-box; overflow: hidden; transition: background-color 0.3s ease; }
     .slider-nav { display: flex; align-items: center; justify-content: space-between; padding: 4px 12px 0; border-top: 1px solid rgba(128, 128, 128, 0.1); }
+    .slider-nav.swipe-nav { justify-content: center; }
     .nav-arrow { background: none; border: none; font-size: 14px; cursor: pointer; color: var(--primary-text-color); opacity: 0.6; padding: 4px 8px; transition: opacity 0.2s ease; }
     .nav-arrow:hover { opacity: 1; }
     .slider-dots { display: flex; gap: 6px; align-items: center; }
